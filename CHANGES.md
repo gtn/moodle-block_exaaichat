@@ -1,3 +1,6 @@
+### v5.2 (2026120601) ###
+* Fixed Azure AI and other Moodle AI providers breaking the page with the chat (Moodle 4.5) or not working in the chat (Moodle 5.x)
+
 ### v5.2 (2026110200) ###
 * gpt-5.1 and newer (e.g. gpt-5.6-luna) can now be used with tool calling in the Chat API (reasoning is turned off automatically there)
 * New site-wide and block setting to turn off tool calling (the AI retrieving Moodle data like courses, participants and grades)
