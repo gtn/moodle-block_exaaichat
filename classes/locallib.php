@@ -181,6 +181,9 @@ class locallib {
                 $classname = 'process_' . $action->get_basename();
                 $classpath = substr($provider::class, 0, strpos($provider::class, '\\') + 1);
                 $processclass = $classpath . $classname;
+                if (!class_exists($processclass)) {
+                    continue;
+                }
                 $processor = new $processclass($provider, $action);
 
                 $call_private_method = function($instance, $methodName) {
@@ -195,8 +198,25 @@ class locallib {
                     return $property->getValue($instance);
                 };
 
-                $model = $call_private_method($processor, 'get_model');
-                $endpoint = $call_private_method($processor, 'get_endpoint');
+                // The processor methods are private and differ per provider, so a provider that doesn't
+                // have them (e.g. a third-party one) is skipped instead of breaking every page with the chat.
+                try {
+                    $endpoint = (string)$call_private_method($processor, 'get_endpoint');
+
+                    if (method_exists($processor, 'get_deployment_name')) {
+                        // Azure has no model, the deployment decides it. Its endpoint already contains the
+                        // deployment and api version, and the azure completion sends the api-key header Azure needs.
+                        $model = $call_private_method($processor, 'get_deployment_name');
+                        $api_type = 'azure';
+                    } else {
+                        $model = $call_private_method($processor, 'get_model');
+                        $api_type = 'chat';
+                    }
+
+                    $apikey = $get_private_property($provider, 'apikey');
+                } catch (\Throwable $e) {
+                    continue;
+                }
 
                 if (!$model && preg_match('!^https://generativelanguage.googleapis.com/v1beta/models/([^/:]+)!', $endpoint, $matches)) {
                     // For Gemini model is inside the url
@@ -206,12 +226,12 @@ class locallib {
                 $ais[] = (object)[
                     'id' => 'provider-' . $provider->get_name(),
                     'name' => $model ?: ucfirst(str_replace('aiprovider_', '', $provider->get_name())),
-                    'apikey' => $get_private_property($provider, 'apikey'),
-                    'api_type' => 'chat',
+                    'apikey' => $apikey,
+                    'api_type' => $api_type,
                     // globalratelimit
                     // userratelimit
                     'model' => $model,
-                    'endpoint' => (string)$endpoint,
+                    'endpoint' => $endpoint,
                     'modelsettings' => [],
                 ];
             }

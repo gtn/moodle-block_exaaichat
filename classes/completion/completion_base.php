@@ -177,7 +177,8 @@ abstract class completion_base {
     }
 
     public static function create_from_config(object $config, string $message, string $thread_id = '', array $history = [], string $page_content = ''): static {
-        if (get_config('block_exaaichat', 'allowinstancesettings')) {
+        // A provider selected in the chat (settings_to_keep) brings its own api_type, also without instance settings.
+        if (get_config('block_exaaichat', 'allowinstancesettings') || in_array('api_type', $config->settings_to_keep ?? [])) {
             $api_type = $config->api_type ?? '';
         } else {
             $api_type = '';
