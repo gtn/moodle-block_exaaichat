@@ -143,11 +143,15 @@ class locallib {
         $ais = [];
 
         if (version_compare($CFG->release, '5.0', '>=')) {
-            // TODO: works with moodle 5.1, but also with 5.0?
             $providers = \core\di::get(\core_ai\manager::class)->get_sorted_providers();
 
             foreach ($providers as $provider) {
                 if (!$provider->enabled) {
+                    continue;
+                }
+
+                // AWS Bedrock is only reachable through the AWS SDK (signed requests), not an OpenAI compatible api.
+                if ($provider instanceof \aiprovider_awsbedrock\provider) {
                     continue;
                 }
 
@@ -156,18 +160,31 @@ class locallib {
                     continue;
                 }
 
+                $settings = $actionconfig['settings'] ?? [];
+                if ($provider instanceof \aiprovider_azureai\provider) {
+                    // Azure has no model, the deployment decides it. Build the same url as the Azure provider,
+                    // the azure completion sends the api-key header Azure needs.
+                    $api_type = 'azure';
+                    $model = $settings['deployment'] ?? '';
+                    $endpoint = rtrim($provider->config['endpoint'] ?? '', '/') . '/openai/deployments/' . $model .
+                        '/chat/completions?api-version=' . ($settings['apiversion'] ?? '');
+                } else {
+                    // DeepSeek and Gemini have an OpenAI compatible api, so they use the chat completion.
+                    $api_type = $provider instanceof \aiprovider_ollama\provider ? 'ollama' : 'chat';
+                    $model = $settings['model'] ?? '';
+                    // Ollama has the endpoint in the provider config.
+                    $endpoint = ($settings['endpoint'] ?? '') ?: ($provider->config['endpoint'] ?? '');
+                }
+
                 $ais[] = (object)[
                     'id' => $provider->id,
                     'name' => $provider->name,
                     'apikey' => ($provider->config['apikey'] ?? '') ?: ($provider->config['password'] /* for ollama */ ?? ''),
-                    'api_type' => \aiprovider_ollama\provider::class ? 'ollama' :
-                        (\aiprovider_deepseek\provider::class ? 'deepseek' : 'chat'),
+                    'api_type' => $api_type,
                     // globalratelimit
                     // userratelimit
-                    'model' => $actionconfig['settings']['model'] ?? '',
-                    'endpoint' => ($actionconfig['settings']['endpoint'] ?? '') ?:
-                        // for ollama:
-                        ($provider->config['endpoint'] ?? ''),
+                    'model' => $model,
+                    'endpoint' => $endpoint,
                     'modelsettings' => $actionconfig['modelsettings'][$actionconfig['model'] ?? ''] ?? [],
                 ];
             }

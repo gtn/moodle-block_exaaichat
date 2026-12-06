@@ -32,8 +32,8 @@ class ollama extends chat {
         // adjust endpoint to openai compatible one
         $this->endpoint = preg_replace('!/api/chat/?$!', '/v1/chat/completions', $this->endpoint);
 
-        if (preg_match('!^https?://localhost(:[0-9]+)?/?$!', $this->endpoint)) {
-            // localhost ollama with no api path, use openai compatible path
+        if (preg_match('!^https?://[^/]+/?$!', $this->endpoint)) {
+            // ollama server with no api path (as the moodle ollama provider stores it), use openai compatible path
             $this->endpoint = rtrim($this->endpoint, '/') . '/v1/chat/completions';
         }
     }
